@@ -44,7 +44,9 @@ public class SimpleAgent {
 
         for (int step = 1; step <= 10; step++) {                       // step limit
             JsonNode message = chat(messages).path("message");
+            System.out.println("Message received from llm " + message);
             JsonNode calls = message.path("tool_calls");
+            System.out.println("tool calls " + calls);
 
             if (!calls.isArray() || calls.isEmpty()) {                  // no tool call = done
                 System.out.println("Done: " + message.path("content").asText());
@@ -69,10 +71,12 @@ public class SimpleAgent {
         try {
             switch (name) {
                 case "read_file": {
+                    System.out.println("read_file tool called");
                     Path file = WORKSPACE.resolve(a.path("path").asText());
                     return Files.exists(file) ? Files.readString(file) : "error: file not found";
                 }
                 case "list_files": {
+                    System.out.println("list_files tool called");
                     Path dir = WORKSPACE.resolve(a.path("folder").asText());
                     if (!Files.isDirectory(dir)) return "error: folder not found";
                     try (var files = Files.list(dir)) {
@@ -80,6 +84,7 @@ public class SimpleAgent {
                     }
                 }
                 case "save_file": {
+                    System.out.println("save_file tool called");
                     Path file = WORKSPACE.resolve("articles").resolve(Path.of(a.path("name").asText()).getFileName());
                     if (Files.exists(file)) return "error: already exists, not overwritten";
                     Files.writeString(file, a.path("content").asText());
