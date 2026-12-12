@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ep 6 · RAG explained</title>
+<meta name="claude:search" content="Click-through slide deck explaining RAG (retrieval-augmented generation) to beginners, using phone reviews on a shopping app. Covers context window limits, embeddings as GPS for meaning, the RAG architecture, and database versus vector search. Widescreen 16:9 with speaker notes.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Same system as the Ep 3-5 decks: 1920x1080 stage, click-to-step, N for notes */
+:root{
+  --bg:#F3F5F9; --ink:#152033; --ink2:#3A4659; --muted:#5F6A7D;
+  --accent:#2B6FD6; --accent-soft:#E3ECFA; --line:#D5DDE9;
+  --b2:#C3D4EE; --b3:#9DBBEA; --b4:#5E8FDC;
+  --card:#FBFCFD; --navy:#152033; --navy2:#22314B; --sky:#8FB3EE;
+  --ok:#1F8A4C; --ok-soft:#E2F3E9; --bad:#B4432F; --bad-soft:#FBE9E7;
+  --amber:#8A6A00; --amber-soft:#FFF4CF; --amber-hl:#FFE9A8; --amber-ln:#F2C94C;
+  --letterbox:#0b0f17;
+  --f-display:"Archivo","Arial Narrow",Arial,sans-serif;
+  --f-body:"IBM Plex Sans","Segoe UI",Arial,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--letterbox);overflow:hidden;font-family:var(--f-body);color:var(--ink)}
+.stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:center center}
+.slide{position:absolute;inset:0;background:var(--bg);padding:84px 140px;opacity:0;pointer-events:none;transition:opacity .5s ease;overflow:hidden}
+.slide.on{opacity:1;pointer-events:auto}
+.eyebrow{font-family:var(--f-mono);font-size:26px;letter-spacing:.18em;color:var(--accent);text-transform:uppercase}
+h1{font-family:var(--f-display);font-weight:800;font-size:68px;line-height:1.04;letter-spacing:-.02em;margin:20px 0 0;white-space:nowrap}
+h1 em{font-style:normal;color:var(--accent)}
+.b{opacity:0;transform:translateY(18px);transition:opacity .6s cubic-bezier(.2,.7,.2,1),transform .6s cubic-bezier(.2,.7,.2,1)}
+.b.in{opacity:1;transform:none}
+.abs{position:absolute}
+.k{font-family:var(--f-mono);font-size:20px;letter-spacing:.12em;color:var(--muted);text-transform:uppercase}
+.card{background:var(--card);border:2px solid var(--line);border-radius:18px}
+.t{font-family:var(--f-display);font-weight:800;letter-spacing:-.01em;line-height:1.1}
+.mono{font-family:var(--f-mono)}
+.statement{position:absolute;left:140px;right:140px;bottom:56px;background:var(--navy);color:#fff;border-radius:18px;padding:26px 44px;font-family:var(--f-display);font-weight:700;font-size:40px;line-height:1.1;display:flex;align-items:center;gap:28px;z-index:6}
+.statement .tag{font:500 21px var(--f-mono);letter-spacing:.16em;color:var(--sky);white-space:nowrap}
+.hint{position:absolute;right:28px;bottom:16px;font:14px var(--f-mono);color:#9aa4b5;letter-spacing:.08em;z-index:5}
+.progress{position:absolute;left:0;bottom:0;height:5px;background:var(--accent);transition:width .4s;z-index:7}
+#notes{position:fixed;left:0;right:0;bottom:0;max-height:34vh;overflow:auto;background:rgba(10,14,22,.95);color:#dfe6f2;font:16px/1.55 var(--f-body);padding:16px 26px;display:none;z-index:9}
+#notes b{color:var(--sky);font-family:var(--f-mono);font-weight:500}
+.q{background:var(--accent);color:#fff;border-radius:22px 22px 4px 22px;padding:24px 34px;font-family:var(--f-display);font-weight:700;font-size:38px;line-height:1.2}
+.dk{background:var(--navy);border-color:var(--navy);color:#fff}.dk .k{color:var(--sky)}
+.bl{background:var(--accent);border-color:var(--accent);color:#fff}.bl .k{color:#D6E4FA}
+.arr{position:absolute;height:6px;border-radius:3px;background:var(--b4)}
+.arr:after{content:"";position:absolute;right:-8px;top:-8px;border-left:17px solid var(--b4);border-top:11px solid transparent;border-bottom:11px solid transparent}
+.arr.v{width:6px;height:auto}
+.arr.v:after{right:-8px;top:auto;bottom:-8px;border-top:17px solid var(--b4);border-left:11px solid transparent;border-right:11px solid transparent;border-bottom:0}
+
+/* 1 hook */
+#g1 .phone{left:140px;top:290px;width:560px;height:560px;padding:34px}
+#g1 .dev{width:170px;height:300px;border-radius:28px;background:linear-gradient(160deg,var(--navy2),var(--navy));border:8px solid #0d1524;position:relative;flex:none}
+#g1 .dev:after{content:"";position:absolute;left:22px;top:22px;width:56px;height:56px;border-radius:16px;background:var(--b4)}
+#g1 .rv{position:absolute;left:0;width:100%;padding:17px 24px;font-size:25px;line-height:1.25;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#g1 .rv b{color:#B88700;font-weight:500;margin-right:12px;letter-spacing:.05em}
+/* bridges */
+#gw .pl{position:absolute;top:262px;width:800px;height:400px;padding:34px 40px}
+#gw .pl .t{font-size:46px;margin:12px 0 14px}
+#gw .pl p{margin:0;font-size:30px;line-height:1.4;color:var(--ink2)}
+#gw .pl .ex{position:absolute;left:40px;right:40px;bottom:32px;border-radius:12px;padding:16px 22px;background:var(--accent-soft);font-size:28px;font-weight:600}
+#gw .rw{left:140px;top:694px;width:1640px;height:190px;padding:0 44px;display:flex;align-items:center;gap:56px;background:var(--bad-soft);border-color:var(--bad)}
+.rvl{border-radius:12px;background:var(--amber-soft);border:2px solid var(--amber-ln);padding:15px 20px;font-size:26px;font-weight:500;margin-top:14px;white-space:nowrap}
+#gt .col{position:absolute;top:254px;width:500px}
+#gt .col .hd{font-family:var(--f-display);font-weight:800;font-size:36px;margin-bottom:14px}
+#gt .bk{height:60px;border-radius:11px;margin-top:8px;padding:0 20px;display:flex;align-items:center;justify-content:space-between;font-size:26px;font-weight:600;color:#fff;background:var(--accent)}
+#gt .bk.rv2{background:var(--navy)}
+#gt .bk.old{background:#DCE3EE;color:var(--ink2);font-weight:500}
+#gt .bk small{font:500 20px var(--f-mono)}
+#g3 .you{position:absolute;left:180px;top:108px;font-size:25px;color:var(--ink2);white-space:nowrap}
+/* why AI */
+#gx .op{position:absolute;top:262px;width:520px;height:580px;padding:30px 34px;display:flex;flex-direction:column}
+#gx .op .t{font-size:42px;margin:10px 0 16px}
+#gx .op p{margin:0;font-size:27px;line-height:1.38;color:var(--ink2)}
+#gx .op code{display:block;font:600 24px var(--f-mono);background:var(--navy);color:#fff;border-radius:10px;padding:14px 18px;margin:4px 0 14px}
+#gx .hit{font-size:25px;line-height:1.3;padding:11px 14px;border-radius:10px;margin-top:8px}
+#gx .hit.no{background:var(--bad-soft);color:var(--bad)}
+#gx .hit.ok{background:var(--ok-soft);color:var(--ok)}
+#gx .vd{margin-top:auto;font-family:var(--f-display);font-weight:800;font-size:32px}
+/* 2 guess */
+.win{border:4px solid var(--b4);border-radius:22px;background:#fff}
+.slot{border:3px dashed var(--line);border-radius:14px;display:flex;align-items:center;justify-content:center;color:var(--muted);font:500 23px var(--f-mono)}
+/* 3 overflow */
+#g3 .row{position:absolute;left:140px;height:104px;width:1640px}
+#g3 .row .lb{position:absolute;left:0;top:10px;width:176px}
+#g3 .row .lb .t{font-size:34px}
+#g3 .bar{position:absolute;left:180px;top:0;height:104px;display:flex}
+#g3 .bar i{display:flex;align-items:center;justify-content:center;font:600 23px var(--f-mono);height:104px;width:0;overflow:hidden;white-space:nowrap;transition:width .9s cubic-bezier(.3,.6,.2,1),opacity .6s,background .5s;color:#fff;border-right:3px solid var(--bg);font-style:normal}
+#g3 .A{background:var(--accent)}#g3 .B{background:var(--b4)}#g3 .C{background:#3D557F;justify-content:flex-start!important}#g3 .C span{padding-left:24px}
+#g3 .A.lost{background:repeating-linear-gradient(135deg,var(--bad-soft) 0 16px,#F3CFC8 16px 30px);color:var(--bad)!important}
+#g3 .track{position:absolute;left:180px;top:0;width:1240px;height:104px;background:#E4EAF4;border-radius:8px 0 0 8px}
+#g3 .lim{position:absolute;left:1560px;top:306px;width:5px;height:470px;background:var(--bad);z-index:3}
+/* 4 idea */
+#g4 .grid{left:140px;top:290px;width:560px;display:grid;grid-template-columns:repeat(50,1fr);gap:3px}
+#g4 .grid i{height:9px;border-radius:2px;background:var(--b2);transition:background .4s,transform .5s,box-shadow .4s}
+#g4 .grid.on i{background:#DFE6F1}
+#g4 .grid.on i.hit{background:#E0A800;transform:scale(3.2);box-shadow:0 0 0 2px #fff;z-index:2;position:relative}
+#g4 .rag{width:960px;height:170px;left:820px;display:flex;align-items:center;gap:34px;padding:0 36px}
+#g4 .ltr{font-family:var(--f-display);font-weight:800;font-size:104px;color:var(--accent);width:86px;text-align:center;line-height:1}
+#g4 .rag .t{font-size:40px}#g4 .rag p{margin:8px 0 0;font-size:28px;color:var(--ink2);line-height:1.3}
+/* 5 simple architecture */
+#ga .n{position:absolute;width:264px;height:230px;top:540px;padding:22px 24px;display:flex;flex-direction:column;transition:box-shadow .4s,border-color .4s,opacity .6s,transform .6s}
+#ga .n .t{font-size:38px;margin:12px 0 auto}
+#ga .n .d{font-size:25px;line-height:1.28;color:var(--ink2)}
+#ga .n.dk .d{color:#DCE6F5}
+#ga .big{display:inline-flex;width:52px;height:52px;border-radius:13px;background:var(--amber-hl);color:var(--ink);font:800 32px var(--f-display);align-items:center;justify-content:center}
+#ga .lb{position:absolute;font:600 23px var(--f-mono);color:var(--accent);white-space:nowrap}
+/* 5 gps */
+#g5 .pn{top:262px;width:800px;height:640px;padding:28px 34px}
+#g5 .plot{position:absolute;left:34px;right:34px;top:126px;height:300px;background:#fff;border:2px solid var(--line);border-radius:14px;background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:60px 60px}
+.dot{position:absolute;width:26px;height:26px;border-radius:50%;background:var(--accent);margin:-13px 0 0 -13px}
+.dot.g{background:#8592A8}
+.dl{position:absolute;font:600 24px var(--f-body);white-space:nowrap;padding:0 6px}
+#g5 .ring{position:absolute;border:4px dashed #E0A800;border-radius:50%;background:rgba(255,233,168,.35)}
+#g5 .nums{position:absolute;left:34px;right:34px;top:446px}
+#g5 .nr{display:flex;justify-content:space-between;font-size:26px;padding:9px 14px;border-radius:10px}
+#g5 .nr code{font:600 26px var(--f-mono);color:var(--accent)}
+.lit .nr.n{background:var(--amber-hl)}
+/* 6 map */
+#g6 .map{left:140px;top:254px;width:1080px;height:636px;background:#fff;overflow:hidden}
+#g6 .rd{position:absolute;transition:opacity .5s}
+#g6 .rd .tx{position:absolute;left:20px;top:-17px;font-size:23px;white-space:nowrap;color:var(--ink2);padding:1px 8px;border-radius:8px;transition:all .4s}
+#g6 .rd .dot{background:#8592A8;margin:0;left:-11px;top:-11px;width:22px;height:22px;transition:background .4s}
+#g6 .rd.hit .dot{background:#E0A800;box-shadow:0 0 0 6px var(--amber-hl)}
+#g6 .rd.hit .tx{background:var(--amber-hl);color:var(--ink);font-weight:600}
+#g6 .rd.trap .dot{background:var(--bad)}
+#g6 .rd.trap .tx{background:var(--bad-soft);color:var(--bad);font-weight:600}
+#g6 svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#g6 .side{left:1256px;width:524px;padding:26px 30px}
+#g6 .side .li{font-size:25px;line-height:1.3;margin-top:12px;display:flex;justify-content:space-between;gap:14px}
+#g6 .side code{font:600 24px var(--f-mono);color:var(--ok)}
+/* 7 architecture */
+#g7 .bx{position:absolute;width:264px;padding:20px 22px;height:196px;display:flex;flex-direction:column}
+#g7 .bx .t{font-size:33px;margin:10px 0 auto}
+#g7 .bx .d{font-size:23px;line-height:1.28;color:var(--ink2)}
+#g7 .bx.dk .d,#g7 .bx.bl .d{color:#DCE6F5}
+#g7 .lane{position:absolute;left:100px;width:1720px;border-radius:24px;background:#E9EEF7}
+#g7 .lt{position:absolute;left:24px;top:14px;font:600 22px var(--f-mono);letter-spacing:.08em;color:var(--accent)}
+#g7 .big{display:inline-flex;width:46px;height:46px;border-radius:12px;background:var(--amber-hl);color:var(--ink);font:800 28px var(--f-display);align-items:center;justify-content:center}
+.lit2{box-shadow:0 0 0 7px var(--amber-hl)!important;border-color:var(--amber-ln)!important}
+.bx{transition:box-shadow .4s,border-color .4s,opacity .6s,transform .6s}
+.ball{position:absolute;z-index:8;opacity:0;background:var(--amber-hl);border:2px solid var(--amber-ln);border-radius:12px;font:600 21px var(--f-mono);padding:9px 14px;white-space:nowrap;box-shadow:0 8px 20px rgba(224,168,0,.3);transition:left 1.2s cubic-bezier(.5,.1,.2,1),top 1.2s cubic-bezier(.5,.1,.2,1),opacity .3s}
+/* 8 prompt */
+#g8 .pr{left:140px;top:262px;width:980px;padding:30px 38px;font:500 26px/1.45 var(--f-mono)}
+#g8 .pr .sec{border-radius:12px;padding:12px 20px;margin-top:14px}
+#g8 .mt{position:absolute;left:1180px;width:600px}
+#g8 .mr{display:flex;align-items:center;gap:18px;margin-top:16px;font:600 25px var(--f-mono)}
+#g8 .mr .w{width:100px;color:var(--ink2);font-weight:500}
+#g8 .mr i{display:block;height:34px;border-radius:5px}
+/* 9 compare */
+#g9 .tb{left:140px;top:238px;width:1640px;display:grid;grid-template-columns:270px 685px 685px;row-gap:10px}
+#g9 .c{padding:0 30px;height:116px;display:flex;flex-direction:column;justify-content:center;font-size:29px;line-height:1.28;background:var(--card)}
+#g9 .c.l{background:none;font:600 22px/1.3 var(--f-mono);color:var(--muted);padding:0 10px 0 0}
+#g9 .c.h{height:96px;font-family:var(--f-display);font-weight:800;font-size:40px;border-radius:16px 16px 0 0}
+#g9 .c code{font:500 25px/1.35 var(--f-mono);color:var(--accent)}
+#g9 .db{border-left:10px solid var(--navy)}#g9 .ve{border-left:10px solid var(--accent);margin-left:10px}
+#g9 small{font-size:23px;color:var(--muted)}
+/* 10 agent */
+#g10 .tl{position:absolute;left:980px;width:800px;height:150px;padding:0 34px;display:flex;flex-direction:column;justify-content:center}
+#g10 .tl code{font:600 32px var(--f-mono)}
+#g10 .tl p{margin:6px 0 0;font-size:26px;color:var(--ink2)}
+#g10 .tl .ep{position:absolute;right:28px;top:22px;font:600 20px var(--f-mono);color:var(--muted)}
+#g10 .tl.new{background:var(--amber-hl);border:3px solid var(--amber-ln)}
+#g10 .tl.new .ep{color:var(--amber)}
+@media (prefers-reduced-motion: reduce){*{transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+
+<section class="slide" id="g1" data-steps="3" data-label="The hook"
+ data-notes="Step 0: You're on Amazon. You're about to buy a phone. 2,000 people have already bought it and written reviews. | 1: You play BGMI, so you have just one question. Does this phone heat up while gaming? | 2: The answer is there, somewhere in 2,000 reviews. You won't read them all. Nobody does. | 3: The answer is definitely in there. So who finds it for us? And this is not a made-up problem: Amazon's own shopping assistant answers questions like this from customer reviews. That's what today's episode is about.">
+  <div class="eyebrow">Zero to AI Agent · Ep 6 · RAG</div>
+  <h1>2,000 reviews. <em>One question.</em></h1>
+  <div class="card abs phone">
+    <div style="display:flex;gap:36px"><div class="dev"></div>
+      <div><div class="k">You're about to buy</div><div class="t" style="font-size:50px;margin:12px 0 18px">Phone A</div>
+      <div style="font-size:38px;color:#B88700">★★★★<span style="color:var(--b2)">★</span></div>
+      <div style="font-size:32px;margin-top:14px"><b>2,000</b> reviews</div></div></div>
+    <div class="q b" data-s="1" style="position:absolute;left:34px;right:34px;bottom:34px;font-size:36px">“Does it heat up while gaming?”</div>
+  </div>
+  <div class="abs b" data-s="2" id="stack" style="left:760px;top:290px;width:1020px;height:560px;overflow:hidden"></div>
+  <div class="statement b" data-s="3"><span class="tag">TODAY</span>The answer is in there. Who finds it?</div>
+</section>
+
+<section class="slide" id="gx" data-steps="4" data-label="Why this is a job for AI"
+ data-notes="Step 0: So who's going to find the answer? We have three options. | 1: Option one: read them yourself. 2,000 reviews, maybe 20 seconds each. That's about 11 hours. For one question. No. | 2: Option two: we're developers, let's search with code. Like a database query: give me every review with the word heat. Look what comes back: the delivery guy came in this heat, respect. Right word, wrong meaning. And the review we needed, works like a hand warmer during BGMI, doesn't have the word heat at all. So it's missed. A database matches words. It doesn't understand meaning. | 3: Option three: AI. Our question is in plain human language. The reviews are in plain human language. Understanding language is exactly what an LLM is good at. It knows a hand warmer means hot. | 4: So this is a job for AI. Now, how does an AI actually answer a question like this? First we need to know where it looks.">
+  <div class="eyebrow">Who finds the answer?</div>
+  <h1>Plain-language question. <em>Plain-language reviews.</em></h1>
+  <div class="card op b" data-s="1" style="left:140px"><div class="k">Option 1</div><div class="t">Read them yourself</div><p>2,000 reviews × ~20 seconds</p><div class="hit no">≈ 11 hours, for one question</div><div class="vd" style="color:var(--bad)">✗ Too slow</div></div>
+  <div class="card op b" data-s="2" style="left:700px"><div class="k">Option 2</div><div class="t">Search with code</div><code>WHERE review LIKE '%heat%'</code><div class="hit no">found: “The delivery guy came in this <b>heat</b>. Respect!”</div><div class="hit no">✗ missed: “Works like a hand warmer during BGMI”</div><div class="vd" style="color:var(--bad)">✗ Words, not meaning</div></div>
+  <div class="card op b" data-s="3" style="left:1260px;border-color:var(--accent)"><div class="k" style="color:var(--accent)">Option 3</div><div class="t">Ask an AI</div><p>It understands language, like a person does.</p><div class="hit ok">“Hand warmer” → it gets hot ✓</div><div class="vd" style="color:var(--ok)">✓ Understands meaning</div></div>
+  <div class="statement b" data-s="4"><span class="tag">SO</span>Understanding language? That's a job for AI.</div>
+</section>
+
+<section class="slide" id="gw" data-steps="4" data-label="Where does an AI look?"
+ data-notes="Step 0: So we decided: AI. But before we ask, one important thing. When you ask an AI something, where does the answer come from? Only two places. Think of a student in an exam. | 1: Place one: what it studied. That's training. It read a huge amount of text, and then the studying stopped on one day. Anything after that day, it doesn't know. | 2: Place two: the paper on the desk. That's the context window, we saw it in Episode 2. Whatever text we send, right now, it can read. Our question sits here. | 3: Now, our Phone A reviews. Did it study them? Some came this morning, so no. Are they on the desk? We didn't send them, so no. The AI can't see them at all. (If someone asks: web search in ChatGPT is the same idea. It finds text and puts it on the desk.) | 4: So what happens if we ask anyway? Let's try.">
+  <div class="eyebrow">Before we ask the AI</div>
+  <h1>An AI has <em>only two places</em> to look.</h1>
+  <div class="card abs pl b" data-s="1" style="left:140px"><div class="k">Place 1 · like what you studied</div><div class="t">Its training</div><p>Everything it learned, until one day.<br>After that day, nothing new.</p><div class="ex">Java · history · English · general facts</div></div>
+  <div class="card abs pl b" data-s="2" style="left:980px;border-color:var(--accent)"><div class="k" style="color:var(--accent)">Place 2 · like the paper on your desk</div><div class="t">The context window</div><p>Whatever text we send it, right now.<br>It can read all of this.</p><div class="ex">“Does Phone A heat up while gaming?”</div></div>
+  <div class="card abs rw b" data-s="3"><div class="t" style="font-size:40px;flex:1">Our 2,000 reviews?</div><div style="font-size:31px">Studied? <b style="color:var(--bad)">✗ No, they're too new</b></div><div style="font-size:31px">On the desk? <b style="color:var(--bad)">✗ No, we didn't send them</b></div></div>
+  <div class="statement b" data-s="4"><span class="tag">LET'S TRY</span>So what happens if we ask anyway?</div>
+</section>
+
+<section class="slide" id="g2" data-steps="4" data-label="Problem 1: send nothing"
+ data-notes="Step 0: Here's the desk, our context window. | 1: We send only our question. Nothing else is on the desk. No reviews. | 2: And the AI answers. Nicely. Confidently. No, it stays cool, it has advanced cooling. | 3: Now ask: which review said that? None. It never saw one. It predicted words that sound right. | 4: That's hallucination. When the model doesn't have the answer, it often fills the gap with a guess. So how do we fix it? What would you do? Think for a second.">
+  <div class="eyebrow">Problem 1 · send only the question</div>
+  <h1>It never saw the reviews. <em>So it guesses.</em></h1>
+  <div class="win abs" style="left:140px;top:280px;width:680px;height:580px;padding:32px">
+    <div class="k" style="color:var(--accent)">Context window</div>
+    <div style="font-size:28px;margin-top:6px;color:var(--ink2)">What the AI can read right now</div>
+    <div class="q b" data-s="1" style="margin-top:26px;font-size:33px">“Does Phone A heat up while gaming?”</div>
+    <div class="slot" style="height:240px;margin-top:26px">no reviews here</div>
+  </div>
+  <div class="arr b" data-s="2" style="left:850px;top:430px;width:90px"></div>
+  <div class="card dk abs b" data-s="2" style="left:980px;top:280px;width:800px;height:310px;padding:34px 40px"><div class="k">The AI says</div><div class="t" style="font-size:46px;line-height:1.25;margin-top:20px;font-weight:700">“No. It stays cool, thanks to its advanced cooling system.”</div></div>
+  <div class="card abs b" data-s="3" style="left:980px;top:620px;width:800px;height:240px;padding:34px 40px;background:var(--bad-soft);border-color:var(--bad)"><div class="k" style="color:var(--bad)">Which review said that?</div><div class="t" style="font-size:72px;color:var(--bad);margin-top:18px">None.</div></div>
+  <div class="statement b" data-s="4"><span class="tag">HALLUCINATION</span>A confident answer, with nothing behind it.</div>
+</section>
+
+<section class="slide" id="gf" data-steps="4" data-label="The obvious fix"
+ data-notes="Step 0: The fix is simple, no? If the reviews aren't on the desk, put them on the desk. | 1: Same question. But this time we copy some reviews from Amazon and paste them along with it. Just like pasting text into ChatGPT. | 2: Same AI, same question. But look at the answer now. Yes, some buyers say it gets hot during long games. | 3: Which review said that? Review 1 and review 2. We can check. It's not guessing, it's reading. | 4: So it works! But we got lucky: we picked the right reviews by hand. We don't want to read 2,000 reviews to find them. So simple: paste all 2,000 and finish the job? Let's see what happens.">
+  <div class="eyebrow">The obvious fix</div>
+  <h1>So let's <em>give it the reviews.</em></h1>
+  <div class="win abs" style="left:140px;top:280px;width:680px;height:580px;padding:32px">
+    <div class="k" style="color:var(--accent)">Context window</div>
+    <div style="font-size:28px;margin-top:6px;color:var(--ink2)">What the AI can read right now</div>
+    <div class="q b" data-s="1" style="margin-top:26px;font-size:33px">“Does Phone A heat up while gaming?”</div>
+    <div class="b" data-s="1" style="margin-top:24px"><div class="rvl">1 · Works like a hand warmer during BGMI</div><div class="rvl">2 · Too hot to hold after 20 minutes of play</div><div class="rvl">3 · Camera is so sharp, love it</div></div>
+  </div>
+  <div class="arr b" data-s="2" style="left:850px;top:430px;width:90px"></div>
+  <div class="card dk abs b" data-s="2" style="left:980px;top:280px;width:800px;height:310px;padding:34px 40px"><div class="k">The AI says</div><div class="t" style="font-size:46px;line-height:1.25;margin-top:20px;font-weight:700">“Yes. Some buyers say it gets hot during long games.”</div></div>
+  <div class="card abs b" data-s="3" style="left:980px;top:620px;width:800px;height:240px;padding:34px 40px;background:var(--ok-soft);border-color:var(--ok)"><div class="k" style="color:var(--ok)">Which review said that?</div><div class="t" style="font-size:72px;color:var(--ok);margin-top:18px">1 and 2.</div></div>
+  <div class="statement b" data-s="4"><span class="tag">IT WORKS</span>So just paste all 2,000 reviews? Done?</div>
+</section>
+
+<section class="slide" id="gt" data-steps="5" data-label="Comparing phones: resend everything"
+ data-notes="Step 0: But be honest: nobody buys the first phone they see. You compare. So let's say you're choosing between three phones: A, B and C. And you chat with the AI, one question at a time. | 1: Turn one. We send Phone A's reviews and your question: does A heat up? The AI answers. | 2: Turn two. You ask: and Phone B? We send B's reviews and the new question. But look, we also send turn one again: A's reviews, your question, and the AI's answer. The grey ones are repeats. | 3: Turn three. And C? Which one runs coolest? Again: everything from before, plus C's reviews, plus the new question. See how tall it's getting? | 4: Why send A again, every time? Remember Episode 3: the AI remembers nothing between messages. Each turn, it starts from an empty desk. And your last question, which runs coolest, needs A, B and C on the desk together. If we don't resend A, for the AI, Phone A never existed. That's how every chat app works, ChatGPT too: it sends the whole chat again, every turn. | 5: Read the statement. And each of those review blocks is 2,000 reviews. So let's count how big this gets.">
+  <div class="eyebrow">Real shopping · you compare 3 phones</div>
+  <h1>The AI forgets. <em>So we resend everything.</em></h1>
+  <div class="col b" data-s="1" style="left:140px"><div class="hd">Turn 1</div><div class="bk rv2">Phone A: 2,000 reviews</div><div class="bk">“Does A heat up?”</div></div>
+  <div class="col b" data-s="2" style="left:710px"><div class="hd">Turn 2</div><div class="bk old">Phone A: 2,000 reviews<small>again</small></div><div class="bk old">“Does A heat up?”<small>again</small></div><div class="bk old">Answer 1<small>again</small></div><div class="bk rv2">Phone B: 2,000 reviews</div><div class="bk">“And Phone B?”</div></div>
+  <div class="col b" data-s="3" style="left:1280px"><div class="hd">Turn 3</div><div class="bk old">Phone A: 2,000 reviews<small>again</small></div><div class="bk old">“Does A heat up?”<small>again</small></div><div class="bk old">Answer 1<small>again</small></div><div class="bk old">Phone B: 2,000 reviews<small>again</small></div><div class="bk old">“And Phone B?”<small>again</small></div><div class="bk old">Answer 2<small>again</small></div><div class="bk rv2">Phone C: 2,000 reviews</div><div class="bk">“And C? Which is coolest?”</div></div>
+  <div class="abs b" data-s="2" style="left:140px;top:452px;width:500px;font-size:26px;line-height:1.55;color:var(--ink2)"><span style="display:inline-block;width:24px;height:24px;border-radius:6px;background:#C9D3E2;vertical-align:-4px;margin-right:12px"></span>sent again<br><span style="display:inline-block;width:24px;height:24px;border-radius:6px;background:linear-gradient(90deg,var(--navy) 50%,var(--accent) 50%);vertical-align:-4px;margin-right:12px"></span>new this turn</div>
+  <div class="card abs b" data-s="4" style="left:140px;top:566px;width:520px;height:296px;padding:24px 30px;border-color:var(--amber-ln);background:var(--amber-soft)"><div class="k" style="color:var(--amber)">Why send A again?</div>
+    <div style="font-size:27px;line-height:1.4;margin-top:12px">The AI <b>remembers nothing</b> between turns (Ep 3).<br><br>“Which is coolest?” needs <b>A, B and C</b> on the desk together.</div></div>
+  <div class="statement b" data-s="5"><span class="tag">EVERY TURN</span>The whole chat, again, plus the new part.</div>
+</section>
+
+<section class="slide" id="g3" data-steps="5" data-label="Problem 2: send everything"
+ data-notes="Step 0: So let's count. Remember tokens from Episode 2, the small pieces of text? The desk is not endless. It has a size, measured in tokens. Our model, qwen3.5:4b, can hold about 256 thousand. That's the red line. | 1: Turn one: ask about Phone A. 2,000 reviews, about 50 tokens each. That's 100 thousand tokens, for one question. It fits. | 2: Turn two: and Phone B? We resend A's reviews, plus B's reviews. 200 thousand. Still fits. | 3: Turn three: and C, which is coolest? 300 thousand. We crossed the line. And this is only three phones. | 4: So something must go. Usually the oldest messages get cut. Phone A's reviews are gone. So when you ask which is coolest, it has no reviews for A. It guesses again. We're back to problem one. | 5: Read the statement. And even before it overflows, every turn is slower and, on a paid API, costlier. A bigger window only moves the red line.">
+  <div class="eyebrow">Problem 2 · now count the tokens</div>
+  <h1>Every turn, <em>the window fills up.</em></h1>
+  <div class="abs mono" style="left:320px;top:240px;font-size:23px;color:var(--ink2)">2,000 reviews × ~50 tokens = <b>100K tokens per phone</b></div>
+  <div class="lim"></div><div class="abs mono" style="right:375px;top:270px;font-size:23px;font-weight:600;color:var(--bad)">window limit 256K</div>
+  <div id="rows3"></div>
+  <div class="abs b" data-s="4" style="left:320px;top:818px;font-size:32px;color:var(--bad);font-weight:600">Phone A’s reviews got cut. “Which is coolest?” It guesses about A again.</div>
+  <div class="statement b" data-s="5"><span class="tag">STUCK</span>Too little: it guesses. Too much: it overflows.</div>
+</section>
+
+<section class="slide" id="g4" data-steps="5" data-label="The idea: RAG"
+ data-notes="Step 0: So think like a human. In an open-book exam, do you read the whole book for every question? No. You find the right page, read it, and write the answer. | 1: Here are our 2,000 reviews. Each small block is one review. | 2: Step one, Retrieve. Find only the 3 reviews that talk about our question. Not 2,000. Three. | 3: Step two, Augment. Augment just means add. Add those 3 reviews to the prompt, next to the question. | 4: Step three, Generate. The LLM reads the 3 reviews and writes the answer. Retrieve, Augment, Generate. R, A, G. | 5: That's the full form: Retrieval-Augmented Generation. Now let's see how it looks as a system.">
+  <div class="eyebrow">The idea · like an open-book exam</div>
+  <h1>Don't send the book. <em>Send the right page.</em></h1>
+  <div class="abs grid" id="grid4"></div>
+  <div class="abs" style="left:140px;top:806px;width:560px;font-size:27px;color:var(--ink2)">2,000 reviews, 1 block each</div>
+  <div class="arr b" data-s="2" style="left:722px;top:374px;width:72px"></div>
+  <div class="card abs rag b" data-s="2" style="top:290px"><div class="ltr">R</div><div><div class="t">Retrieve</div><p>Find the 3 reviews that match the question</p></div></div>
+  <div class="card abs rag b" data-s="3" style="top:484px"><div class="ltr">A</div><div><div class="t">Augment</div><p>Add those 3 to the prompt, next to the question</p></div></div>
+  <div class="card abs rag b" data-s="4" style="top:678px"><div class="ltr">G</div><div><div class="t">Generate</div><p>The LLM reads the 3 reviews and answers</p></div></div>
+  <div class="statement b" data-s="5"><span class="tag">RAG</span>Retrieval-Augmented Generation</div>
+</section>
+
+<section class="slide" id="ga" data-steps="7" data-label="RAG architecture, simple"
+ data-notes="Step 0: So this is the RAG architecture. Don't worry, it's small. Let's follow our one question through it. | 1: It starts with the user. Does it heat up while gaming? | 2: In a normal chat, the question goes straight to the LLM. In RAG, it doesn't. First it goes to a search step, the retriever. The retriever looks in our data: the 2,000 reviews. | 3: And it brings back only the 3 reviews that match. That's R, Retrieve. | 4: Now we build the prompt: the user's question, plus those 3 reviews. Both together. That's A, Augment. | 5: That prompt goes to the LLM. The same LLM we used in every episode. Nothing is retrained. That's G, Generate. | 6: And it answers, from real reviews. Notice one thing: the LLM never touched the 2,000 reviews. Our code did the searching. The LLM only read the 3 we gave it. | 7: Everything here is simple, except one box. How does Retrieve know which 3 out of 2,000 are the right ones? The answer is one word: embeddings. Let's see what that means.">
+  <div class="eyebrow">The RAG architecture</div>
+  <h1>Search first. <em>Then answer.</em></h1>
+  <svg class="abs b" data-s="4" style="left:0;top:0" width="1920" height="1080" viewBox="0 0 1920 1080"><path d="M272 774V838H960V792" fill="none" stroke="#5E8FDC" stroke-width="6" stroke-linejoin="round"/><path d="M948 793h24l-12 -18z" fill="#5E8FDC"/></svg>
+  <div class="lb b" data-s="4" style="left:380px;top:850px">the question goes along too</div>
+  <div class="card n b" data-s="1" id="y1" style="left:140px"><div class="k">The user</div><div class="t">Question</div><div class="d">“Does it heat up while gaming?”</div></div>
+  <div class="arr b" data-s="2" style="left:412px;top:652px;width:56px"></div>
+  <div class="card dk n b" data-s="2" id="y0" style="left:484px;top:250px;height:176px"><div class="k">Your data</div><div class="t" style="margin-top:8px">2,000 reviews</div></div>
+  <div class="arr v b" data-s="2" style="left:560px;top:446px;height:72px;rotate:180deg"></div><div class="lb b" data-s="2" style="right:1376px;top:466px">search</div>
+  <div class="arr v b" data-s="3" style="left:666px;top:446px;height:72px"></div><div class="lb b" data-s="3" style="left:690px;top:466px">best 3</div>
+  <div class="card n b" data-s="2" id="y2" style="left:484px"><div><span class="big">R</span></div><div class="t">Retrieve</div><div class="d">find the 3 reviews that match</div></div>
+  <div class="arr b" data-s="4" style="left:756px;top:652px;width:56px"></div>
+  <div class="card n b" data-s="4" id="y3" style="left:828px"><div><span class="big">A</span></div><div class="t">Augment</div><div class="d">question + 3 reviews</div></div>
+  <div class="arr b" data-s="5" style="left:1100px;top:652px;width:56px"></div>
+  <div class="card dk n b" data-s="5" id="y4" style="left:1172px"><div><span class="big">G</span></div><div class="t">Generate</div><div class="d">the LLM reads it and writes</div></div>
+  <div class="arr b" data-s="6" style="left:1444px;top:652px;width:56px"></div>
+  <div class="card n b" data-s="6" id="y5" style="left:1516px;background:var(--ok-soft);border-color:var(--ok)"><div class="k" style="color:var(--ok)">Answer</div><div class="t" style="font-size:33px">“Yes, some buyers say it gets hot.”</div></div>
+  <div class="card abs b" data-s="6" style="left:1000px;top:250px;width:780px;height:176px;padding:26px 34px"><div class="k">Notice</div><div class="t" style="font-size:37px;margin-top:10px;line-height:1.2">Our code searches 2,000.<br>The LLM reads only <span style="color:var(--accent)">3</span>.</div></div>
+  <div class="ball" id="balla"></div>
+  <div class="statement b" data-s="7"><span class="tag">ONE MYSTERY</span>How does it know which 3? Embeddings.</div>
+</section>
+
+<section class="slide" id="g5" data-steps="5" data-label="Embedding = GPS for meaning"
+ data-notes="Step 0: Forget AI for ten seconds. Think of Google Maps. | 1: Every place has GPS coordinates. Just two numbers. Hyderabad is 17.39, 78.49. Delhi is 28.61, 77.21. | 2: Now look at only the numbers. Hyderabad and Secunderabad: almost the same numbers. So they're neighbours. You didn't need to know the cities. The numbers told you. | 3: An embedding does exactly this, for a sentence. A small AI model, called an embedding model, reads a sentence and gives it coordinates. Not 2 numbers. Often hundreds, for example 768. | 4: 'It gets too hot' and 'it's like a hand warmer'. Not one important word in common. But the meaning is the same, so the model gives them similar numbers. They're neighbours. 'The camera is sharp' lands far away. | 5: That's it. That's embedding. GPS coordinates for meaning. Close numbers, close meaning. (The sentence numbers here are simplified; real ones run to hundreds of values.)">
+  <div class="eyebrow">The key idea · embeddings</div>
+  <h1>An embedding is <em>GPS for meaning.</em></h1>
+  <div class="card abs pn b" data-s="1" id="p5a" style="left:140px"><div class="k">You know this</div><div class="t" style="font-size:38px;margin-top:8px">A place → 2 numbers</div>
+    <div class="plot"><div class="ring b" data-s="2" style="left:170px;top:160px;width:290px;height:132px"></div>
+      <div class="dot" style="left:232px;top:208px"></div><div class="dl" style="left:252px;top:186px">Secunderabad</div><div class="dot" style="left:226px;top:248px"></div><div class="dl" style="left:246px;top:238px">Hyderabad</div><div class="dot g" style="left:150px;top:56px"></div><div class="dl" style="left:172px;top:40px">Delhi</div></div>
+    <div class="nums"><div class="nr n"><span>Hyderabad</span><code>[17.39, 78.49]</code></div><div class="nr n"><span>Secunderabad</span><code>[17.44, 78.50]</code></div><div class="nr"><span>Delhi</span><code>[28.61, 77.21]</code></div></div>
+  </div>
+  <div class="card abs pn b" data-s="3" id="p5b" style="left:980px;border-color:var(--accent)"><div class="k" style="color:var(--accent)">Embedding</div><div class="t" style="font-size:38px;margin-top:8px">A sentence → 100s of numbers</div>
+    <div class="plot"><div class="ring b" data-s="4" style="left:150px;top:160px;width:360px;height:136px"></div>
+      <div class="dot" style="left:200px;top:206px"></div><div class="dl" style="left:222px;top:186px">“It gets too hot”</div>
+      <div class="dot" style="left:220px;top:254px"></div><div class="dl" style="left:242px;top:240px">“Like a hand warmer”</div>
+      <div class="dot g" style="left:420px;top:60px"></div><div class="dl" style="left:442px;top:44px">“Camera is sharp”</div></div>
+    <div class="nums"><div class="nr n"><span>“It gets too hot”</span><code>[0.81, 0.12, …]</code></div><div class="nr n"><span>“Like a hand warmer”</span><code>[0.79, 0.14, …]</code></div><div class="nr"><span>“Camera is sharp”</span><code>[0.07, 0.92, …]</code></div></div>
+  </div>
+  <div class="statement b" data-s="5"><span class="tag">EMBEDDING</span>Close numbers = close meaning.</div>
+</section>
+
+<section class="slide" id="g6" data-steps="5" data-label="Search by meaning"
+ data-notes="Step 0: Now let's use it on our reviews. This is our map. But not of cities. It's a map of meaning. | 1: Every review gets an embedding, so every review gets a place. Look how they group on their own: heating here, camera there, delivery down there. Nobody sorted them. | 2: Now our question. 'Does it heat up while gaming?' It's also a sentence, so it also gets a place. Same model, same map. | 3: And now it's simple. Who lives closest to the question? Take the 3 nearest. Hand warmer during BGMI. Too hot to hold. Gets really warm. Those are our 3. The score says how close: 1 means same direction, same meaning. | 4: Remember option two, searching with code? Search 'heat' and you get: the delivery guy came in this heat, respect! Search 'gaming' and you get: best colour for my gaming room. Right words, wrong meaning. And the 3 useful reviews don't have the word heat at all. | 5: Read the statement. (The map is drawn in 2D so we can see it. Sample reviews, example scores.)">
+  <div class="eyebrow">Embeddings in action</div>
+  <h1>Who lives <em>closest to the question?</em></h1>
+  <div class="card abs map" id="map6"><svg id="ln6" viewBox="0 0 1080 636"></svg></div>
+  <div class="card abs side b" data-s="3" style="top:254px;border-color:var(--ok)"><div class="k" style="color:var(--ok)">Search by meaning</div><div class="t" style="font-size:36px;margin:8px 0 14px">Nearest 3</div>
+    <div class="li"><span>Hand warmer during BGMI</span><code>0.91</code></div><div class="li"><span>Too hot to hold…</span><code>0.88</code></div><div class="li"><span>Gets really warm…</span><code>0.85</code></div></div>
+  <div class="card abs side b" data-s="4" style="top:562px;border-color:var(--bad)"><div class="k" style="color:var(--bad)">Search by keyword</div><div class="t" style="font-size:36px;margin:8px 0 6px">“heat”, “gaming”</div>
+    <div class="li"><span>The delivery guy came in this <b style="color:var(--bad)">heat</b></span><b style="color:var(--bad)">✗</b></div><div class="li"><span>Nice colour for my <b style="color:var(--bad)">gaming</b> room</span><b style="color:var(--bad)">✗</b></div></div>
+  <div class="statement b" data-s="5"><span class="tag">THE TRICK</span>Match the meaning, not the words.</div>
+</section>
+
+<section class="slide" id="g7" data-steps="8" data-label="Full RAG architecture"
+ data-notes="Step 0: Remember our simple RAG picture? Now we know embeddings, so let's open it up and see the full architecture. Two parts. The top happens before anyone asks. The bottom happens on every question. | 1: Part one, prepare. Take the reviews and split them into small pieces called chunks. For us it's easy: one review is one chunk. A long PDF would be cut into paragraphs. | 2: Pass every chunk through the embedding model. Each one becomes numbers. | 3: Save the numbers, together with the original text, in a vector database. That's a database made to find the nearest numbers fast. Part one is done. | 4: Part two. The user asks. The question goes through the same embedding model. It must be the same one, otherwise it's two different maps. | 5: R, Retrieve. Search the vector database: give me the 3 nearest to these numbers. | 6: A, Augment. Build one prompt: the question plus the text of those 3 reviews. Note: we send the text to the LLM, not the numbers. | 7: G, Generate. The LLM reads the prompt and answers from real reviews. | 8: And the best part. A new review came in this morning? Embed it, add it to the database. One insert. The LLM is not retrained. That's how RAG stays up to date.">
+  <div class="eyebrow">The full RAG architecture</div>
+  <h1>Prepare once. <em>Search every time.</em></h1>
+  <div class="lane" style="top:240px;height:306px"><div class="lt">① PREPARE · before anyone asks</div></div>
+  <div class="lane" style="top:566px;height:324px"><div class="lt">② ASK · every time</div></div>
+  <div class="card bx b" data-s="1" id="x1" style="left:140px;top:306px"><div class="k">Your data</div><div class="t">Reviews</div><div class="d">split into chunks:<br>1 review = 1 chunk</div></div>
+  <div class="arr b" data-s="2" style="left:412px;top:402px;width:56px"></div>
+  <div class="card bl bx b" data-s="2" id="x2" style="left:484px;top:306px;height:540px;justify-content:center;z-index:2"><div class="k">Embedding model</div><div class="t" style="margin:14px 0 18px">Text → numbers</div><div class="d">Same model for the reviews and the question</div></div>
+  <div class="arr b" data-s="3" style="left:756px;top:402px;width:56px"></div>
+  <div class="card dk bx b" data-s="3" id="x3" style="left:828px;top:306px"><div class="k">Numbers + text</div><div class="t">Vector database</div><div class="d">finds nearest, fast</div></div>
+  <div class="card bx b" data-s="8" style="left:1172px;top:306px;width:608px;border-color:var(--ok);background:var(--ok-soft)"><div class="k" style="color:var(--ok)">New review today?</div><div class="t">Embed it. Add it. Done.</div><div class="d" style="font-size:26px">The LLM is never retrained.</div></div>
+  <div class="card bx b" data-s="4" id="x4" style="left:140px;top:650px"><div class="k">The user</div><div class="t">Question</div><div class="d">“Does it heat up while gaming?”</div></div>
+  <div class="arr b" data-s="4" style="left:412px;top:746px;width:56px"></div>
+  <div class="arr b" data-s="5" style="left:756px;top:746px;width:56px"></div>
+  <div class="arr v b" data-s="5" style="left:957px;top:516px;height:112px"></div>
+  <div class="card bx b" data-s="5" id="x5" style="left:828px;top:650px"><div><span class="big">R</span></div><div class="t" style="margin-top:8px">Retrieve</div><div class="d">the 3 nearest reviews</div></div>
+  <div class="arr b" data-s="6" style="left:1100px;top:746px;width:56px"></div>
+  <div class="card bx b" data-s="6" id="x6" style="left:1172px;top:650px"><div><span class="big">A</span></div><div class="t" style="margin-top:8px">Augment</div><div class="d">question + 3 reviews</div></div>
+  <div class="arr b" data-s="7" style="left:1444px;top:746px;width:56px"></div>
+  <div class="card dk bx b" data-s="7" id="x7" style="left:1516px;top:650px"><div><span class="big">G</span></div><div class="t" style="margin-top:8px">Generate</div><div class="d">the LLM answers</div></div>
+  <div class="ball" id="ball7"></div>
+  <div class="statement b" data-s="7"><span class="tag">ANSWER</span>“Yes. Some buyers say it gets hot during long games.”</div>
+</section>
+
+<section class="slide" id="g8" data-steps="4" data-label="What the LLM sees"
+ data-notes="Step 0: Let's open the context window and see what the LLM really gets. No magic. It's just text. | 1: First, a rule: answer only from these reviews; if they don't say, reply I don't know. This line matters: it gives the model permission not to guess. | 2: Then the 3 reviews we retrieved, and the question. | 3: And the answer. From real reviews, with numbers showing where each point came from. You can check it. | 4: And the window problem? Before: 100K, 200K, 300K, boom. Now, about 200 tokens more per turn. Same three phones. The small bar is not a mistake: it's really that small. Be honest here: RAG reduces hallucination, it doesn't kill it. If we retrieve the wrong reviews, the answer will be wrong too.">
+  <div class="eyebrow">Inside the context window</div>
+  <h1>Both problems, <em>solved.</em></h1>
+  <div class="win abs pr"><div class="k" style="color:var(--accent);font-size:20px">What the LLM sees</div>
+    <div class="sec b" data-s="1" style="background:var(--accent-soft)">Answer only from these reviews.<br>If they don't say, reply “I don't know”.</div>
+    <div class="sec b" data-s="2" style="background:var(--amber-soft)">[1] Works like a hand warmer during BGMI<br>[2] Too hot to hold after 20 minutes of play<br>[3] Gets really warm when I play for long</div>
+    <div class="sec b" data-s="2" style="background:#EDF1F7">Question: Does it heat up while gaming?</div></div>
+  <div class="card dk abs b" data-s="3" style="left:140px;top:750px;width:980px;height:140px;padding:24px 38px"><div class="k">The LLM answers</div><div class="t" style="font-size:34px;margin-top:10px;font-weight:700">Yes. Some buyers say it gets hot in long games. <span style="color:var(--sky)">[1][2][3]</span></div></div>
+  <div class="mt b" data-s="4" style="top:262px"><div class="t" style="font-size:36px">Send everything</div>
+    <div class="mr"><span class="w">Turn 1</span><i style="width:110px;background:var(--bad)"></i>100K</div><div class="mr"><span class="w">Turn 2</span><i style="width:220px;background:var(--bad)"></i>200K</div><div class="mr"><span class="w">Turn 3</span><i style="width:330px;background:var(--bad)"></i>300K ✗</div></div>
+  <div class="mt b" data-s="4" style="top:560px"><div class="t" style="font-size:36px">RAG</div>
+    <div class="mr"><span class="w">Turn 1</span><i style="width:3px;background:var(--ok)"></i>~200</div><div class="mr"><span class="w">Turn 2</span><i style="width:4px;background:var(--ok)"></i>~400</div><div class="mr"><span class="w">Turn 3</span><i style="width:5px;background:var(--ok)"></i>~600 ✓</div>
+    <div style="font-size:26px;color:var(--ink2);margin-top:26px">tokens, for the same 3 phones</div></div>
+  <div class="statement b" data-s="4"><span class="tag">RESULT</span>It has the facts. And the window stays small.</div>
+</section>
+
+<section class="slide" id="g9" data-steps="5" data-label="Database vs RAG"
+ data-notes="Step 0: At the start we said a database matches words, not meaning. So is a database useless now? No. Take the same shopping app. | 1: Where is my order 4521? That goes to a database. Does this phone heat up? That goes to RAG. | 2: The database looks for an exact match. Order id equals 4521. Vector search has no equals. It looks for the closest meaning. | 3: The database gives one exact row: out for delivery. Vector search gives the top 3, each with a score. | 4: Nothing matches? The database says zero rows. Vector search always gives you the nearest 3, even if they're far. Ask about the weather and it still returns 3 phone reviews. That's why we set a minimum score, and why we tell the LLM it can say I don't know. | 5: So it's not a fight. IDs, prices, counts: database. Opinions and text: RAG. Want to know how many buyers complained? RAG only sees 3, so that's not its job. A real app uses both.">
+  <div class="eyebrow">“But I already use a database…”</div>
+  <h1>Same app. <em>Two kinds of questions.</em></h1>
+  <div class="abs tb">
+    <div></div><div class="c h db">Database</div><div class="c h ve" style="color:var(--accent)">RAG (vector search)</div>
+    <div class="c l b" data-s="1">YOU ASK</div><div class="c db b" data-s="1">“Where is my order 4521?”</div><div class="c ve b" data-s="1">“Does it heat up while gaming?”</div>
+    <div class="c l b" data-s="2">IT LOOKS FOR</div><div class="c db b" data-s="2"><b>An exact match</b><code>WHERE order_id = 4521</code></div><div class="c ve b" data-s="2"><b>The closest meaning</b><code>3 nearest to [0.80, 0.13, …]</code></div>
+    <div class="c l b" data-s="3">YOU GET</div><div class="c db b" data-s="3"><b>One exact row</b><small>“Out for delivery”</small></div><div class="c ve b" data-s="3"><b>The best 3, with scores</b><small>0.91 · 0.88 · 0.85</small></div>
+    <div class="c l b" data-s="4">NO MATCH?</div><div class="c db b" data-s="4"><b>0 rows</b></div><div class="c ve b" data-s="4"><b>Still gives the nearest 3</b><small>so set a minimum score</small></div>
+  </div>
+  <div class="statement b" data-s="5"><span class="tag">USE BOTH</span>Facts and IDs: database. Text and meaning: RAG.</div>
+</section>
+
+<section class="slide" id="g10" data-steps="4" data-label="RAG is one more tool"
+ data-notes="Step 0: Last thing. Where does RAG fit in our series? We already have an agent from Episode 4: an LLM in a loop, with tools. | 1: One tool can read a database. Where's my order? | 2: One tool comes from an MCP server, like our GitHub one from Episode 5. | 3: And RAG? It's one more tool: search_reviews. The agent decides when to call it, gets 3 reviews back, and answers. The loop doesn't change. | 4: So remember one line: search first, then answer. Now let's build it, in Java.">
+  <div class="eyebrow">Back to our agent</div>
+  <h1>RAG is just <em>one more tool.</em></h1>
+  <div class="card dk abs" style="left:140px;top:290px;width:620px;height:570px;padding:44px"><div class="k">Your agent · same loop as Ep 4</div><div class="t" style="font-size:60px;margin-top:22px">LLM + tools<br>+ a loop</div>
+    <div class="mono" style="font-size:30px;line-height:1.7;margin-top:50px;color:#C9D6EA">while (not done) {<br>&nbsp;&nbsp;think → act → observe<br>}</div></div>
+  <div class="arr b" data-s="1" style="left:790px;top:362px;width:150px"></div><div class="arr b" data-s="2" style="left:790px;top:572px;width:150px"></div><div class="arr b" data-s="3" style="left:790px;top:782px;width:150px"></div>
+  <div class="card tl b" data-s="1" style="top:290px"><span class="ep">DATABASE</span><code>get_order</code><p>“Where is my order?”</p></div>
+  <div class="card tl b" data-s="2" style="top:500px"><span class="ep">MCP · EP 5</span><code>repo_count</code><p>“How many projects do I have?”</p></div>
+  <div class="card tl new b" data-s="3" style="top:710px"><span class="ep">RAG · NEW</span><code>search_reviews</code><p>“Does it heat up while gaming?”</p></div>
+  <div class="statement b" data-s="4"><span class="tag">REMEMBER</span>Search first, then answer. Now let's build it in Java.</div>
+</section>
+
+<div class="progress" id="prog"></div>
+</div>
+<div class="hint" id="hint">→ / click: next · ← back · N: notes · H: hide</div>
+<div id="notes"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+let RUN=0;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+/* slide 1 reviews */
+const RV=[[5,'Amazing display, very bright outdoors'],[2,'Works like a hand warmer during BGMI'],[4,'Battery lasts the full day'],[5,'Camera is so sharp, love it'],[1,'Box was open when it arrived'],[4,'Good phone for my parents'],[2,'Too hot to hold after 20 minutes of play'],[3,'Speaker is okay, not great']];
+$('#stack').innerHTML=RV.map((r,i)=>`<div class="card rv" style="top:${i*74}px;opacity:${i>5?.45:1}"><b>${'★'.repeat(r[0])}<span style="color:var(--b2)">${'★'.repeat(5-r[0])}</span></b>${r[1]}</div>`).join('');
+/* slide 3 bars */
+$('#rows3').innerHTML=[1,2,3].map(n=>`<div class="row" style="top:${320+(n-1)*152}px"><div class="track"></div><div class="lb"><div class="t">Turn ${n}</div><div class="mono" style="font-size:21px;color:var(--ink2);margin-top:6px">${n}00K tokens</div></div><div class="bar">${['A','B','C'].slice(0,n).map(p=>`<i class="${p}" data-n="${n}">${p==='C'?'<span>Phone C</span>':'Phone '+p+' reviews'}</i>`).join('')}</div><div class="you"><b>You:</b> ${['“Does Phone A heat up?”','“And Phone B?”','“And C? Which is coolest?”'][n-1]}</div></div>`).join('');
+function g3(step){document.querySelectorAll('#g3 .bar i').forEach(e=>{const on=+e.dataset.n<=step;e.style.width=on?'484px':'0';e.style.borderRightWidth=on?'3px':'0';e.classList.toggle('lost',step>=4&&e.dataset.n==='3'&&e.classList.contains('A'));if(e.dataset.n==='3'&&e.classList.contains('A'))e.textContent=step>=4?'Phone A: cut ✗':'Phone A reviews'});
+  document.querySelectorAll('#g3 .row').forEach((r,i)=>r.style.opacity=i<step?1:.28)}
+/* slide 4 grid */
+$('#grid4').innerHTML=Array.from({length:2000},(_,i)=>`<i${[413,1032,1587].includes(i)?' class="hit"':''}></i>`).join('');
+function g4(step){$('#grid4').style.opacity=step>=1?1:.0;$('#grid4').style.transition='opacity .5s';$('#grid4').classList.toggle('on',step>=2)}
+function g5(step){$('#p5a').classList.toggle('lit',step>=2);$('#p5b').classList.toggle('lit',step>=4)}
+/* slide 5: simple architecture. hops = [text, x1, y1, x2, y2] */
+const FA={2:[['question',272,655,616,655],['question',616,655,616,338]],3:[['3 reviews',616,338,616,655]],4:[['3 reviews',616,655,960,655]],5:[['prompt',960,655,1304,655]],6:[['answer',1304,655,1648,655]]};
+const LA={1:'y1',2:'y0',3:'y2',4:'y3',5:'y4',6:'y5',7:'y2'};
+async function ga(step,prev){
+  const tok=RUN,b=$('#balla');b.style.opacity=0;
+  ['y0','y1','y2','y3','y4','y5'].forEach(id=>$('#'+id).classList.toggle('lit2',LA[step]===id));
+  if(!FA[step]||prev!==step-1)return;
+  for(const [t,x1,y1,x2,y2] of FA[step]){b.style.transition='none';b.textContent=t;const w=b.offsetWidth;b.style.left=(x1-w/2)+'px';b.style.top=(y1-22)+'px';b.style.opacity=1;void b.offsetWidth;b.style.transition='';b.style.left=(x2-w/2)+'px';b.style.top=(y2-22)+'px';await sleep(1400);if(tok!==RUN)return}
+  b.style.opacity=0;
+}
+/* slide 6 map */
+const Q=[330,190];
+const M=[[500,96,'Works like a hand warmer during BGMI','hit'],[480,240,'Too hot to hold after 20 minutes of play','hit'],[240,330,'Gets really warm when I play for long','hit'],
+ [640,360,'Camera is so sharp'],[760,420,'Night photos look great'],[620,470,'Selfies are too soft'],
+ [90,430,'Battery lasts all day'],[150,490,'Charges in 40 minutes'],
+ [120,575,'The delivery guy came in this heat. Respect!','trap'],[690,585,'Box was open when it arrived'],[610,526,'Nice colour for my gaming room','trap']];
+$('#map6').insertAdjacentHTML('beforeend',M.map((m,i)=>`<div class="rd b" data-s="1" data-c="${m[3]||''}" style="left:${m[0]}px;top:${m[1]}px;transition-delay:${i*60}ms"><div class="dot"></div><div class="tx">${m[2]}</div></div>`).join('')+`<div class="b" data-s="2" style="position:absolute;left:${Q[0]}px;top:${Q[1]}px"><div class="dot" style="width:38px;height:38px;margin:-19px 0 0 -19px;background:var(--accent);box-shadow:0 0 0 8px var(--accent-soft)"></div><div style="position:absolute;right:34px;top:-44px;background:var(--accent);color:#fff;border-radius:12px;padding:10px 16px;font:600 25px/1.2 var(--f-body);white-space:nowrap">Does it heat up<br>while gaming?</div></div>`);
+$('#ln6').innerHTML=M.filter(m=>m[3]==='hit').map(m=>`<line x1="${Q[0]}" y1="${Q[1]}" x2="${m[0]}" y2="${m[1]}" stroke="#E0A800" stroke-width="4" stroke-dasharray="9 8" style="opacity:0;transition:opacity .5s"/>`).join('');
+function g6(step){document.querySelectorAll('#ln6 line').forEach(l=>l.style.opacity=step>=3?1:0);
+  document.querySelectorAll('#map6 .rd').forEach(r=>{r.classList.toggle('hit',step>=3&&r.dataset.c==='hit');r.classList.toggle('trap',step>=4&&r.dataset.c==='trap')})}
+/* slide 7 packets: [text, fromX, toX, y, toY] */
+const F7={2:['“Works like a hand warmer…”',272,616,404],3:['[0.79, 0.14, …]',616,960,404],4:['“Does it heat up…?”',272,616,748],5:['[0.80, 0.13, …]',616,960,748],6:['3 reviews (text)',960,960,404,748],7:['question + 3 reviews',1304,1648,748]};
+const L7={1:'x1',2:'x2',3:'x3',4:'x2',5:'x5',6:'x6',7:'x7',8:'x3'};
+async function g7(step,prev){
+  const tok=RUN,b=$('#ball7');b.style.opacity=0;
+  ['x1','x2','x3','x4','x5','x6','x7'].forEach(id=>$('#'+id).classList.toggle('lit2',L7[step]===id));
+  const f=F7[step];if(!f||prev!==step-1)return;
+  const go=async(t,x1,x2,y1,y2,ms)=>{b.style.transition='none';b.textContent=t;const w=b.offsetWidth;b.style.left=(x1-w/2)+'px';b.style.top=(y1-22)+'px';b.style.opacity=1;void b.offsetWidth;b.style.transition='';b.style.left=(x2-w/2)+'px';b.style.top=((y2||y1)-22)+'px';await sleep(1500)};
+  await go(...f);if(tok!==RUN)return;
+  if(step===6){await go('3 reviews (text)',960,1304,748);if(tok!==RUN)return}
+  b.style.opacity=0;
+}
+/* ---------- deck engine ---------- */
+const HOOKS={g3,g4,ga,g5,g6,g7};
+const slides=[...document.querySelectorAll('.slide')];
+let cur=0,step=0;
+function fit(){const s=Math.min(innerWidth/1920,innerHeight/1080);$('#stage').style.transform=`translate(-50%,-50%) scale(${s})`}
+addEventListener('resize',fit);fit();
+function render(prevStep,changedSlide){
+  RUN++;
+  slides.forEach((s,i)=>s.classList.toggle('on',i===cur));
+  const s=slides[cur];
+  s.querySelectorAll('[data-s]').forEach(e=>e.classList.toggle('in',+e.dataset.s<=step));
+  if(HOOKS[s.id])HOOKS[s.id](step,changedSlide?-1:prevStep);
+  $('#prog').style.width=((cur+(step/(+s.dataset.steps+1)))/slides.length*100)+'%';
+  const n=s.dataset.notes.split('|').map(x=>x.trim());
+  $('#notes').innerHTML=`<b>${cur+1}/${slides.length} · ${s.dataset.label} · step ${step}/${s.dataset.steps}</b><br>`+n.map((x,i)=>i===step?`<span style="color:#fff">▶ ${x}</span>`:`<span style="opacity:.55">${x}</span>`).join('<br>');
+  try{history.replaceState(null,'','#'+(cur+1))}catch(e){}
+}
+function next(){const p=step,max=+slides[cur].dataset.steps;let ch=false;if(step<max)step++;else if(cur<slides.length-1){cur++;step=0;ch=true}else return;render(p,ch)}
+function prev(){const p=step;let ch=false;if(step>0)step--;else if(cur>0){cur--;step=+slides[cur].dataset.steps;ch=true}else return;render(p,ch)}
+addEventListener('keydown',e=>{
+  if(['ArrowRight','ArrowDown',' ','PageDown','Enter'].includes(e.key)){e.preventDefault();next()}
+  else if(['ArrowLeft','ArrowUp','PageUp','Backspace'].includes(e.key)){e.preventDefault();prev()}
+  else if(e.key==='n'||e.key==='N'){const n=$('#notes');n.style.display=n.style.display==='block'?'none':'block'}
+  else if(e.key==='h'||e.key==='H'){const h=$('#hint');h.style.display=h.style.display==='none'?'block':'none'}
+});
+document.addEventListener('click',e=>{if(e.target.closest('#notes'))return;next()});
+const m=location.hash.match(/^#(\d+)/);cur=m?Math.min(slides.length-1,Math.max(0,+m[1]-1)):0;
+render(-1,true);
+}
+</script>
+</body>
+</html>
